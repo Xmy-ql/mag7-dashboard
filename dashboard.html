@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Mag7 Tweets Dashboard</title>
+<style>
+:root {
+  --bg: #0f1419;
+  --sidebar-bg: #0b1016;
+  --surface: #16202a;
+  --surface-hover: #1c2834;
+  --border: #2f3b47;
+  --text: #e7ecf0;
+  --muted: #8b98a5;
+  --accent: #1d9bf0;
+  --radius: 16px;
+  --sidebar-w: 240px;
+}
+* { box-sizing:border-box; margin:0; padding:0; }
+body {
+  font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--bg); color: var(--text);
+  min-height: 100vh; line-height: 1.5;
+}
+.app { display:flex; min-height:100vh; }
+
+/* ---- sidebar ---- */
+.sidebar {
+  width: var(--sidebar-w); min-width: var(--sidebar-w);
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--border);
+  display:flex; flex-direction:column;
+  position:fixed; top:0; left:0; bottom:0; z-index:100;
+  overflow-y:auto;
+}
+.sidebar-header {
+  padding: 20px 18px; border-bottom: 1px solid var(--border);
+}
+.sidebar-header h2 { font-size:20px; font-weight:700; }
+.sidebar-header p  { color:var(--muted); font-size:12px; margin-top:4px; }
+.sidebar-list { list-style:none; padding:8px 0; }
+.sidebar-item {
+  display:flex; align-items:center; gap:12px;
+  padding: 12px 18px; cursor:pointer;
+  transition: background 0.15s;
+  border-left: 3px solid transparent;
+}
+.sidebar-item:hover { background: var(--surface-hover); }
+.sidebar-item.active {
+  background: var(--surface);
+  border-left-color: var(--accent);
+}
+.sb-avatar {
+  width:36px; height:36px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-weight:700; font-size:13px; color:#fff; flex-shrink:0;
+}
+.sb-info { overflow:hidden; }
+.sb-name { font-weight:600; font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.sb-count { color:var(--muted); font-size:12px; }
+.sb-count-all { font-size:12px; color:var(--muted); }
+
+/* ---- main ---- */
+.main {
+  margin-left: var(--sidebar-w);
+  flex:1;
+  padding: 24px 28px 64px;
+  max-width: 900px;
+}
+.main-header { margin-bottom:20px; }
+.main-header h1 { font-size:26px; font-weight:700; letter-spacing:-0.02em; }
+
+/* summary card */
+.summary-card {
+  background: linear-gradient(135deg, #1a2a3a 0%, #0f1f2f 100%);
+  border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 16px 20px; margin-bottom: 20px;
+}
+.summary-card h3 { font-size:15px; margin-bottom:6px; }
+.summary-card p  { color: var(--muted); font-size:14px; line-height:1.6; }
+
+/* toolbar */
+.toolbar {
+  display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+  margin-bottom: 20px;
+}
+.cat-btn {
+  border:1px solid var(--border); background:var(--surface);
+  color:var(--text); padding:6px 14px; border-radius:999px;
+  font-size:12px; cursor:pointer; transition:background 0.15s;
+}
+.cat-btn:hover { background: var(--surface-hover); }
+.cat-btn.active {
+  background: var(--accent); border-color: var(--accent);
+  color:#fff; font-weight:600;
+}
+.search {
+  margin-left:auto; max-width:220px;
+  padding:8px 14px; border-radius:999px;
+  border:1px solid var(--border); background:var(--surface);
+  color:var(--text); font-size:13px; outline:none;
+}
+.search:focus { border-color: var(--accent); }
+
+/* feed */
+.feed { display:flex; flex-direction:column; gap:0; }
+
+/* date divider */
+.date-divider {
+  display:flex; align-items:center; gap:10px;
+  padding: 18px 0 12px;
+  font-size:14px; font-weight:700; color: var(--muted);
+}
+.date-divider::after {
+  content:""; flex:1; height:1px; background: var(--border);
+}
+
+/* tweet card */
+.tweet {
+  background: var(--surface); border:1px solid var(--border);
+  border-radius: var(--radius); padding: 16px 18px;
+  display:grid; grid-template-columns:44px 1fr; gap:12px;
+  transition: background 0.15s; margin-bottom:10px;
+}
+.tweet:hover { background: var(--surface-hover); }
+.tw-avatar {
+  width:44px; height:44px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  font-weight:700; font-size:14px; color:#fff; flex-shrink:0;
+}
+.tw-head {
+  display:flex; flex-wrap:wrap; align-items:baseline;
+  gap:4px 10px; margin-bottom:4px;
+}
+.tw-name { font-weight:700; font-size:14px; }
+.tw-handle { color:var(--muted); font-size:13px; }
+.tw-time { color:var(--muted); font-size:12px; margin-left:auto; }
+.cat-badge {
+  display:inline-block; padding:2px 8px; border-radius:999px;
+  font-size:11px; font-weight:600; margin-left:4px;
+  background: rgba(29,155,240,0.15); color: var(--accent);
+}
+.cat-badge.biz  { background:rgba(0,200,150,0.15); color:#0c8; }
+.cat-badge.ind  { background:rgba(255,180,0,0.15);  color:#fb0; }
+.cat-badge.per  { background:rgba(200,130,255,0.15); color:#c8f; }
+.cat-badge.oth  { background:rgba(140,150,160,0.15); color:var(--muted); }
+
+.tw-text {
+  font-size:14px; line-height:1.6;
+  white-space:pre-wrap; word-break:break-word;
+}
+.tw-footer {
+  display:flex; justify-content:flex-end; margin-top:8px;
+}
+.lang-toggle {
+  border:1px solid var(--border); background: transparent;
+  color: var(--muted); font-size:11px; padding:3px 10px;
+  border-radius:999px; cursor:pointer; transition: all 0.15s;
+}
+.lang-toggle:hover { border-color: var(--accent); color: var(--accent); }
+.lang-toggle.active { border-color: var(--accent); color: var(--accent); background: rgba(29,155,240,0.1); }
+.lang-toggle.disabled {
+  opacity:0.35; cursor:default; pointer-events:none;
+}
+
+.empty {
+  text-align:center; color:var(--muted);
+  padding:60px 20px; border:1px dashed var(--border);
+  border-radius:var(--radius);
+}
+
+/* hamburger */
+.hamburger {
+  display:none; position:fixed; top:14px; left:14px; z-index:200;
+  width:36px; height:36px; border-radius:50%;
+  background: var(--surface); border:1px solid var(--border);
+  align-items:center; justify-content:center; cursor:pointer;
+  font-size:18px; color:var(--text);
+}
+
+@media (max-width: 768px) {
+  .sidebar { transform:translateX(-100%); transition:transform 0.25s; }
+  .sidebar.open { transform:translateX(0); }
+  .main  { margin-left:0; padding:60px 16px 40px; }
+  .hamburger { display:flex; }
+  .toolbar { gap:6px; }
+  .cat-btn { padding:5px 10px; font-size:11px; }
+  .search { max-width:160px; }
+  .tweet { grid-template-columns:36px 1fr; gap:10px; padding:14px; }
+  .tw-avatar { width:36px; height:36px; font-size:12px; }
+}
+</style>
+</head>
+<body>
+
+<div class="hamburger" id="hamburger" onclick="toggleSidebar()">☰</div>
+<div class="app">
+<!-- Sidebar -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-header">
+    <h2>Mag7</h2>
+    <p>Dashboard</p>
+  </div>
+  <ul class="sidebar-list" id="sidebarList"></ul>
+</aside>
+
+<!-- Main -->
+<main class="main" onclick="closeSidebar()">
+  <div class="main-header">
+    <h1>Mag7 Tweets</h1>
+  </div>
+  <div class="summary-card" id="summaryCard" style="display:none;"></div>
+  <div class="toolbar" id="toolbar"></div>
+  <div class="feed" id="feed"></div>
+  <footer style="text-align:center;color:var(--muted);font-size:12px;margin-top:32px;">
+    数据来源：X (Twitter) · 按发帖时间降序
+  </footer>
+</main>
+</div>
+
+<script>
+const TWEETS = [{"account": "@elonmusk", "date": "2026-05-31 06:46:33 UTC", "text": "Try the audiobook of Suicidal Empathy", "text_zh": "尝试自杀同理心有声读物", "category": "其他"}, {"account": "@elonmusk", "date": "2026-05-31 06:16:04 UTC", "text": "Release the footage, you evil bastards!", "text_zh": "放出录像，你们这群邪恶的混蛋！", "category": "产品与技术"}, {"account": "@SawyerMerritt", "date": "2026-05-31 03:56:30 UTC", "text": "SpaceX completed its 50th Starlink launch of 2026 today. With this mission, SpaceX has deployed 1,375 Starlink satellites so far this year, and another Starlink launch is scheduled for later tonight.\n\n(photo below is real)", "text_zh": "SpaceX 今天完成了 2026 年第 50 次星链发射。通过这次任务，SpaceX 今年迄今已部署了 1,375 颗星链卫星，并计划于今晚晚些时候进行另一次星链发射。\n\n（下面的照片是真实的）", "category": "产品与技术"}, {"account": "@kevinnbass", "date": "2026-05-31 03:13:27 UTC", "text": "Iryna Zarutska was 23\n\nHenry Nowak was 18\n\nIryna was murdered in the US\n\nHenry in the UK\n\nIryna fled the Ukraine war, only to be murdered on an American subway\n\nIryna's murderer had a violent history, but liberal judges refused to imprison him\n\nHenry's murderer cried \"racism\"", "text_zh": "伊琳娜·扎鲁茨卡 23 岁\n\n亨利·诺瓦克 18 岁\n\n伊琳娜在美国被谋杀\n\n亨利在英国\n\n伊琳娜逃离乌克兰战争，却在美国地铁上被谋杀\n\n杀害伊琳娜的凶手有暴力历史，但自由派法官拒绝监禁他\n\n亨利的凶手大喊“种族主义”", "category": "行业评论"}, {"account": "@elonmusk", "date": "2026-05-31 02:38:10 UTC", "text": "Pretty good progress", "text_zh": "进展相当不错", "category": "行业评论"}, {"account": "@elonmusk", "date": "2026-05-31 02:36:12 UTC", "text": "Problems in Paris", "text_zh": "巴黎的问题", "category": "其他"}, {"account": "@frankwrighter", "date": "2026-05-30 23:50:16 UTC", "text": "Half of the British electorate did not vote last time.\n\nThat's because they had nothing and no one to vote for.\n\nThey do now. \n@RestoreBritain", "text_zh": "上次有一半的英国选民没有投票。\n\n那是因为他们一无所有，也没有人可以投票。\n\n他们现在这样做了。 \n@恢复英国", "category": "其他"}, {"account": "@pmarca", "date": "2026-05-30 22:40:56 UTC", "text": "Many people are saying.", "text_zh": "很多人都在说。", "category": "其他"}, {"account": "@PeterDiamandis", "date": "2026-05-30 20:55:26 UTC", "text": "We are the ARCHITECTS of TOMORROW!", "text_zh": "我们是明天的建筑师！", "category": "其他"}, {"account": "@TodayinHistory", "date": "2026-05-30 19:19:08 UTC", "text": "Voltaire passed away today in 1778. \n\nThere are two quotes of his I always come back to:\n\n \"I disapprove of what you say, but I will defend to the death your right to say it.\"\n\nand\n\n“Those who can make you believe absurdities can make you commit atrocities.”", "text_zh": "伏尔泰于 1778 年今天去世。 \n\n他的两句话我总是会想起：\n\n “我不同意你的说法，但我誓死捍卫你说话的权利。”\n\n和\n\n“那些能让你相信荒谬的人，就能让你犯下暴行。”", "category": "产品与技术"}, {"account": "@stats_feed", "date": "2026-05-30 18:47:03 UTC", "text": "Space exploration timeline:\n\n1903 — Tsiolkovsky publishes the rocket equation\n1904 \n1905 \n1906 \n1907 \n1908 \n1909 — Goddard writes first paper on liquid propellants as fuel for rockets\n1910 \n1911 \n1912 \n1913 \n1914 — Goddard patents designs for a liquid-fueled rocket and a", "text_zh": "太空探索时间表：\n\n1903 年 — 齐奥尔科夫斯基发表火箭方程\n1904年 \n1905年 \n1906年 \n1907年 \n1908年 \n1909 年 — 戈达德写了第一篇关于液体推进剂作为火箭燃料的论文\n1910年 \n1911年 \n1912年 \n1913年 \n1914 年 — 戈达德获得液体燃料火箭和火箭的设计专利", "category": "行业评论"}, {"account": "@GadSaad", "date": "2026-05-30 15:49:00 UTC", "text": "Suicidal Empathy is #1 of all books in Canada for a second week in a row.", "text_zh": "《自杀同理心》连续第二周在加拿大所有书籍中排名第一。", "category": "其他"}, {"account": "@elonmusk", "date": "2026-05-30 15:45:25 UTC", "text": "Release the body camera videos", "text_zh": "发布执法记录仪视频", "category": "产品与技术"}, {"account": "@MattWalshBlog", "date": "2026-05-30 14:03:20 UTC", "text": "Every country on planet Earth is built on conquest. Every “indigenous” tribe claimed its land by conquest. Every line on the map, across every continent and every ethnic group, was drawn by conquest. Apologizing for this is like apologizing for gravity.", "text_zh": "地球上的每个国家都是建立在征服之上的。每个“土著”部落都通过征服来拥有自己的土地。地图上的每一条线，跨越每一个大陆和每一个民族，都是由征服所划定的。为此道歉就像为重力道歉一样。", "category": "其他"}, {"account": "@brivael", "date": "2026-05-30 13:37:00 UTC", "text": "LETS x1000 the GDP\n\nAnd human population!!!!!!", "text_zh": "让 GDP 乘以 1000 倍\n\n还有人口！！！！", "category": "其他"}, {"account": "@C_3C_3", "date": "2026-05-30 12:33:20 UTC", "text": "Keir Starmer has not made any public statements about Henry Nowak.\n\nHe made at least 7 about George Floyd.\n\nSick.", "text_zh": "凯尔·斯塔默尚未就亨利·诺瓦克发表任何公开声明。\n\n他至少制作了 7 个关于乔治·弗洛伊德的作品。\n\n生病的。", "category": "其他"}, {"account": "@RupertLowe10", "date": "2026-05-30 09:04:47 UTC", "text": "A big thanks to the Daily Mirror for this Restore Britain party political broadcast.", "text_zh": "非常感谢《每日镜报》的复兴英国党政治广播。", "category": "个人动态"}, {"account": "@ZiaYusufUK", "date": "2026-05-30 08:30:31 UTC", "text": "Where is the Henry Nowak bodycam footage?\n\nRELEASE IT NOW", "text_zh": "亨利·诺瓦克随身摄像机的镜头在哪里？\n\n立即发布", "category": "产品与技术"}, {"account": "@elonmusk", "date": "2026-05-30 06:18:39 UTC", "text": "Frank is right", "text_zh": "弗兰克是对的", "category": "其他"}, {"account": "@elonmusk", "date": "2026-05-30 06:12:47 UTC", "text": "Grok Build is moving fast", "text_zh": "Grok Build 正在快速发展", "category": "产品与技术"}, {"account": "@StarbaseTX", "date": "2026-05-30 01:29:35 UTC", "text": "Happy 1st Birthday, Starbase.\n\nOne year ago today, Starbase officially became a city. In that time, we’ve hosted multiple Starship flight tests, grown our community of people building the future of spaceflight, and worked to protect our beaches and natural resources for", "text_zh": "一岁生日快乐，Starbase。\n\n一年前的今天，Starbase正式成为一座城市。在那段时间里，我们举办了多次星舰飞行测试，发展了我们建设太空飞行未来的社区，并努力保护我们的海滩和自然资源", "category": "产品与技术"}, {"account": "@kevinnbass", "date": "2026-05-29 22:30:12 UTC", "text": "In the UK, you can stab a white person to death and get them arrested while they bleed to death, because racism.\n\nIn the UK, you can brutally assault police officers on video and go free, because racism.\n\nIn the UK, \"anti-racism\" has become far more dangerous than racism.", "text_zh": "在英国，你可以刺死一名白人，并在他们流血致死时将他们逮捕，因为这是种族主义。\n\n在英国，你可以在视频中残忍地袭击警察，然后就因为种族主义而逍遥法外。\n\n在英国，“反种族主义”已经变得比种族主义更加危险。", "category": "其他"}, {"account": "@elonmusk", "date": "2026-05-29 22:22:39 UTC", "text": "Both men said “I can’t breathe”, but only one man’s death was covered relentlessly by the media. \n\nThe only conclusion that can be drawn is that the legacy mainstream media is incredibly, hatefully racist against Whites.", "text_zh": "两人都说“我无法呼吸”，但只有一名男子的死亡被媒体无情地报道。 \n\n唯一可以得出的结论是，传统主流媒体对白人有着令人难以置信的、可恨的种族主义。", "category": "其他"}, {"account": "@elonmusk", "date": "2026-05-29 22:07:17 UTC", "text": "True", "text_zh": "真的", "category": "其他"}, {"account": "@TheRabbitHole", "date": "2026-05-29 20:26:50 UTC", "text": "90% of hate speech targets Men and Whites", "text_zh": "90% 的仇恨言论针对男性和白人", "category": "个人动态"}, {"account": "@elonmusk", "date": "2026-05-29 20:13:39 UTC", "text": "RUD (rapid unscheduled disassembly) events are not unusual in the rocket world", "text_zh": "RUD（快速非计划拆卸）事件在火箭世界中并不罕见", "category": "个人动态"}, {"account": "@tim_cook", "date": "2026-05-29 19:27:33 UTC", "text": "Five years. 1,800+ students. And Motor City is just getting started! \n\nWe're proud to celebrate Detroit's Apple Developer Academy and its programs, empowering creatives to strengthen the city's tech ecosystem and build something the world hasn't seen before.", "text_zh": "五年了。 1,800 多名学生。而汽车城才刚刚开始！ \n\n我们很自豪能够庆祝底特律的 Apple 开发者学院及其项目，帮助创意人员加强该城市的科技生态系统并打造世界前所未见的事物。", "category": "产品与技术"}, {"account": "@LaceyPresley", "date": "2026-05-29 19:00:30 UTC", "text": "TERAFAB IS GOING TO BE INSANE.\n\nWe’re targeting 100–200 billion custom AI + memory chips per year at full ramp that’s 1 terawatt (1,000 GW) of annual AI compute capacity. Roughly 50x current global AI chip output. \n\nThis isn’t incremental. This is the kind of scale that actually", "text_zh": "TERAFAB 会发疯的。\n\n我们的目标是每年生产 100-2000 亿颗定制 AI + 内存芯片，即每年 1 太瓦 (1,000 GW) 的 AI 计算能力。大约是当前全球 AI 芯片产量的 50 倍。 \n\n这不是增量的。这实际上是一种规模", "category": "产品与技术"}, {"account": "@RestoreBritain", "date": "2026-05-29 18:24:14 UTC", "text": "You literally admitted on national television that you tried to put Rupert Lowe in prison because of political differences. \n\nHe wanted to deport Pakistani child rapists and their accomplice wives.\n\nSo you then rang the police. \n\nNobody is forgetting that.", "text_zh": "您在国家电视台上确实承认，由于政治分歧，您试图将鲁珀特·洛投入监狱。 \n\n他想驱逐巴基斯坦儿童强奸犯及其同谋妻子。\n\n于是你就报了警。 \n\n没有人会忘记这一点。", "category": "行业评论"}, {"account": "@wintonARK", "date": "2026-05-29 17:45:11 UTC", "text": "On the remarkable return on capital potential for Starlink on Starship.\n\nIncluding customer acquisition cost, ground station capex, and an expendable top stage, we think SpaceX should be able to launch its 10th commercial starship rocket for ~$500m.\n\nThe bandwidth it launches", "text_zh": "关于 Starlink on Starship 的显着资本回报潜力。\n\n包括客户获取成本、地面站资本支出和消耗性顶层阶段，我们认为 SpaceX 应该能够以约 5 亿美元的价格发射其第 10 枚商业星舰火箭。\n\n它启动的带宽", "category": "产品与技术"}, {"account": "@satyanadella", "date": "2026-05-28 17:28:30 UTC", "text": "We've redesigned Copilot to be simpler, faster, and more intuitive, to help keep you in the flow of your work. \n\nTry it out:", "text_zh": "我们重新设计了 Copilot，使其变得更简单、更快、更直观，以帮助您顺利完成工作。 \n\n尝试一下：", "category": "产品与技术"}, {"account": "@mustafasuleyman", "date": "2026-05-26 18:48:49 UTC", "text": "Meet MAI-Image-2.5 - ranked third on the \n@arena\n text-to-image leaderboard. It's another great advance in quality. And with Build just a week away, there's much more to come from the \n@MicrosoftAI\n team. I can't wait.", "text_zh": "认识 MAI-Image-2.5 - 排名第三 \n@竞技场\n 文本到图像排行榜。这是质量上的又一重大进步。距离 Build 发布会仅剩一周时间，还有更多精彩等着您 \n@微软AI\n 团队。我等不及了。", "category": "产品与技术"}, {"account": "@Microsoft", "date": "2026-05-26 17:07:22 UTC", "text": "Microsoft's \n@satyanadella\n kicks off Microsoft Build 2026 on June 2 at 930am PT. We'll be sharing what's new across AI, agents, and more. Save the Date!", "text_zh": "微软的 \n@萨蒂亚纳德拉\n Microsoft Build 2026 将于太平洋时间 6 月 2 日上午 930 点启动。我们将分享人工智能、代理等领域的最新动态。保存日期！", "category": "产品与技术"}, {"account": "@elonmusk", "date": "2026-05-26 15:44:05 UTC", "text": "Mostly true. What matters is securing the long-term future of consciousness, both on Earth and other heavenly bodies. \n\nWe cannot just focus on Earth, because there are irreducible external (eg massive meteor) and internal (eg global nuclear war) cataclysmic risks. \n\nThe Moon is", "text_zh": "大部分是真的。重要的是确保地球和其他天体意识的长期未来。 \n\n我们不能只关注地球，因为存在不可减少的外部（例如巨大流星）和内部（例如全球核战争）灾难性风险。 \n\n月亮是", "category": "行业评论"}, {"account": "@tim_cook", "date": "2026-05-25 15:46:31 UTC", "text": "This Memorial Day, we remember the many people whose courage shaped who we are as a nation. Their sacrifice is the foundation of the freedom we enjoy every day, and we are grateful for their service.", "text_zh": "在这个阵亡将士纪念日，我们缅怀那些塑造了我们国家形象的许多人。他们的牺牲是我们每天享受自由的基础，我们感谢他们的服务。", "category": "个人动态"}, {"account": "@tim_cook", "date": "2026-05-19 14:56:59 UTC", "text": "Building accessibility into our products is central to everything we do. This year, we’re proud to deliver more intuitive accessibility features with natural language powered by Apple Intelligence. #GAAD", "text_zh": "在我们的产品中构建可访问性是我们所做的一切的核心。今年，我们很自豪能够通过 Apple Intelligence 支持的自然语言提供更直观的辅助功能。 #GAAD", "category": "产品与技术"}, {"account": "@satyanadella", "date": "2026-05-13 00:01:45 UTC", "text": "Our new multi-model agentic security system brings together more than 100 specialized agents across frontier and custom models to find exploitable bugs, delivering top performance on the CyberGym benchmark.\n\nWe used it ahead of Patch Tuesday to help find and fix 16", "text_zh": "我们全新的多模型代理安全系统汇集了 100 多个跨前沿和自定义模型的专业代理，以查找可利用的错误，从而在 Cyber​​Gym 基准测试中提供最佳性能。\n\n我们在补丁星期二之前使用它来帮助查找和修复 16", "category": "产品与技术"}, {"account": "@tim_cook", "date": "2026-05-10 13:30:00 UTC", "text": "Thinking of all the moms around the world who shape our lives with their love and care. Thank you for all that you do. Happy Mother’s Day!", "text_zh": "想起世界各地所有用爱和关怀塑造我们生活的妈妈们。感谢您所做的一切。母亲节快乐！", "category": "个人动态"}, {"account": "@satyanadella", "date": "2026-05-10 04:41:16 UTC", "text": "Excel has quietly been Turing complete for a long time. Nice to see it now edging toward \"AI complete\"—SGD, attention, next-token prediction… all in cells.", "text_zh": "Excel 已经悄然实现图灵完备了很长一段时间。很高兴看到它现在正在向“人工智能完整”迈进——SGD、注意力、下一个代币预测……全部都在单元格中。", "category": "产品与技术"}, {"account": "@satyanadella", "date": "2026-05-07 19:09:41 UTC", "text": "Great to bring GPT 5.5 Instant to M365 Copilot today.\n\nWith quicker, clearer, and more accurate responses, you can get to useful answers with less back and forth.\n\nAlso rolling out to Copilot Studio and Foundry. All part of our focus on providing you more model choice across", "text_zh": "今天很高兴将 GPT 5.5 Instant 引入 M365 Copilot。\n\n通过更快、更清晰、更准确的响应，您可以更少地来回获得有用的答案。\n\n还推出到 Copilot Studio 和 Foundry。我们所有的工作重点都是为您提供更多的型号选择", "category": "产品与技术"}, {"account": "@satyanadella", "date": "2026-05-07 19:09:41 UTC", "text": "Read more:", "text_zh": "阅读更多：", "category": "其他"}, {"account": "@tim_cook", "date": "2026-05-07 16:55:14 UTC", "text": "Congrats to this year's Swift Student Challenge winners! From providing tools to escape a flood zone to making art more accessible, these young developers harnessed Swift and AI to build remarkable app solutions.", "text_zh": "恭喜今年 Swift 学生挑战赛的获奖者！从提供逃离洪水区的工具到让艺术变得更容易接触，这些年轻的开发者利用 Swift 和人工智能构建了卓越的应用程序解决方案。", "category": "产品与技术"}, {"account": "@jeffhollan", "date": "2026-05-07 16:15:02 UTC", "text": "Here's another reason why \n@Microsoft\n Foundry is the BEST platform in the world to build and run your agents: Our durable, long running agents come with Toolbox \n\nToolbox allowed me to reduce input tokens 90%(!!) and significantly simplify the amount of code needed\n\nCheck out", "text_zh": "这是另一个原因 \n@微软\n Foundry 是世界上构建和运行代理的最佳平台：我们耐用、长期运行的代理附带 Toolbox \n\nToolbox 使我能够减少 90%（！！）的输入标记并显着简化所需的代码量\n\n退房", "category": "产品与技术"}, {"account": "@satyanadella", "date": "2026-05-05 22:12:51 UTC", "text": "Every firm will need to reconceptualize work as they build agentic systems.\n\nAs AI and agents take on more of the execution, the opportunity is to expand human agency and redesign how work gets done.\n\nAn in-depth look from the team at what this shift means and key considerations", "text_zh": "每个公司在构建代理系统时都需要重新概念化工作。\n\n随着人工智能和代理承担更多的执行任务，扩大人类代理并重新设计工作完成方式的机会就来了。\n\n团队深入探讨这一转变的含义和关键考虑因素", "category": "产品与技术"}, {"account": "@tim_cook", "date": "2026-05-05 19:24:41 UTC", "text": "Hundreds of American manufacturers gathered at \n@michiganstateu\n for the Apple Manufacturing Academy's first Spring Forum. We're proud to help US businesses embrace advanced manufacturing techniques to create new opportunities for their teams & our country.", "text_zh": "数百家美国制造商齐聚 \n@密歇根州\n Apple 制造学院首届春季论坛。我们很自豪能够帮助美国企业采用先进的制造技术，为其团队和我们的国家创造新的机会。", "category": "产品与技术"}, {"account": "@satyanadella", "date": "2026-05-05 17:16:01 UTC", "text": "Coming to Frontier:", "text_zh": "来到边境：", "category": "产品与技术"}, {"account": "@satyanadella", "date": "2026-05-05 17:16:01 UTC", "text": "New in Copilot Cowork: mobile, skills, and plugins.\n\nNow available on iOS and Android, so you can delegate work from your phone, pick it back up on your desktop, and keep tasks moving without breaking flow.\n\nAnd with new connectors, Cowork can operate across business systems and", "text_zh": "Copilot Cowork 的新增功能：移动设备、技能和插件。\n\n现在可在 iOS 和 Android 上使用，因此您可以从手机上委派工作，然后在桌面上重新接起工作，并在不中断流程的情况下保持任务顺利进行。\n\n借助新的连接器，Cowork 可以跨业务系统运行", "category": "产品与技术"}, {"account": "@clamanna", "date": "2026-05-05 11:36:25 UTC", "text": "In the last month, people have been using Copilot Cowork to do amazing things – from building inbox workflows to sales campaigns. And I’m excited to share three big updates to help you accomplish even more: 1) mobile on iOS and Android so you can delegate work from anywhere, 2)", "text_zh": "上个月，人们一直在使用 Copilot Cowork 来做一些令人惊奇的事情——从构建收件箱工作流程到销售活动。我很高兴与您分享三项重大更新，以帮助您完成更多任务：1) iOS 和 Android 移动设备，以便您可以从任何地方委派工作，2)", "category": "产品与技术"}, {"account": "@tim_cook", "date": "2026-05-02 17:27:39 UTC", "text": "Excited for the \n@F1\n #MiamiGP! We’re proud to bring US fans into the F1 action like never before on \n@AppleTV\n.", "text_zh": "为 \n@F1\n #迈阿密大奖赛！我们很自豪能够以前所未有的方式让美国车迷参与 F1 赛事 \n@苹果电视\n。", "category": "产品与技术"}, {"account": "@satyanadella", "date": "2026-05-02 12:11:51 UTC", "text": "We’ll take it  Copilot is getting better fast, and Excel is one of the best places to see that. More to come…", "text_zh": "我们相信 Copilot 正在快速进步，而 Excel 是见证这一点的最佳场所之一。更多内容即将推出……", "category": "产品与技术"}, {"account": "@satyanadella", "date": "2026-05-01 16:28:28 UTC", "text": "Agent 365 is now generally available!\n\nWe’re extending the systems customers already use for identity, security, governance, and management to every AI agent and their interactions across the enterprise.", "text_zh": "Agent 365 现已全面上市！\n\n我们正在将客户已经用于身份、安全、治理和管理的系统扩展到整个企业中的每个人工智能代理及其交互。", "category": "产品与技术"}, {"account": "@BradSmi", "date": "2026-04-30 23:24:29 UTC", "text": "Today we’re introducing a new Legal Agent in \n@Microsoft\n Word, built to support the precision and rigor legal work demands. Every clause matters. Every redline tells a story. That’s why this agent was built to follow the structured workflows lawyers use while keeping them fully in", "text_zh": "今天我们要介绍一位新的法律代理人 \n@微软\n Word，旨在支持精确和严格的法律工作要求。每个条款都很重要。每一条红线都讲述一个故事。这就是为什么这个代理是为了遵循律师使用的结构化工作流程而构建的，同时让他们完全参与其中", "category": "产品与技术"}, {"account": "@satyanadella", "date": "2026-04-29 22:52:14 UTC", "text": "2/ Second, we are building high-value agentic systems across core domains, such as productivity, coding, and security.\n\nIn knowledge work, we had our fastest growth since launch and now have over 20 million M365 Copilot seats.\n\nAnd so cool to see weekly Copilot engagement on par", "text_zh": "2/ 其次，我们正在构建跨核心领域的高价值代理系统，例如生产力、编码和安全性。\n\n在知识工作方面，我们实现了自推出以来最快的增长，目前拥有超过 2000 万个 M365 Copilot 座位。\n\n很高兴看到副驾驶每周的参与度达到了同等水平", "category": "产品与技术"}, {"account": "@satyanadella", "date": "2026-04-29 22:52:14 UTC", "text": "You can read more about our results here:", "text_zh": "您可以在这里阅读有关我们结果的更多信息：", "category": "其他"}, {"account": "@satyanadella", "date": "2026-04-29 22:52:13 UTC", "text": "Just wrapped our quarterly earnings call. \n\nWe are focused on delivering AI infrastructure and solutions that empower every business to eval-max their outcomes in this agentic computing era. \n\nOur AI business surpassed a $37 billion annual revenue run rate, up 123%.\n\nWe are at", "text_zh": "刚刚结束了我们的季度收益电话会议。 \n\n我们专注于提供人工智能基础设施和解决方案，使每个企业都能在这个代理计算时代评估最大的成果。 \n\n我们的人工智能业务年收入运行率超过 370 亿美元，增长 123%。\n\n我们在", "category": "商业与战略"}, {"account": "@tim_cook", "date": "2026-04-28 14:03:03 UTC", "text": "Welcome back coach! Ted Lasso returns August 5 on \n@AppleTV\n!", "text_zh": "欢迎教练归来！特德·拉索 (Ted Lasso) 将于 8 月 5 日回归 \n@苹果电视\n！", "category": "产品与技术"}, {"account": "@satyanadella", "date": "2026-04-28 03:23:36 UTC", "text": "Great example of what Foundry enables: durable, stateful agents that run across time boundaries, orchestrate tools and models, and close the loop with evaluation and improvement over long-running workflows. \n@jeffhollan", "text_zh": "Foundry 所实现的功能的一个很好的例子：持久、有状态的代理可以跨时间边界运行、编排工具和模型，并通过对长期运行的工作流程进行评估和改进来关闭循环。 \n@杰夫霍兰", "category": "产品与技术"}, {"account": "@satyanadella", "date": "2026-04-27 21:49:37 UTC", "text": "Agent Mode is here in Outlook!\n\nCopilot can now help run your inbox and calendar, triaging emails, rescheduling meetings, and helping you stay on top of what matters most.", "text_zh": "Outlook 中有代理模式！\n\nCopilot 现在可以帮助您运行收件箱和日历、分类电子邮件、重新安排会议，并帮助您掌握最重要的事情。", "category": "产品与技术"}, {"account": "@satyanadella", "date": "2026-04-27 21:49:37 UTC", "text": "Now available in our Frontier early access program:", "text_zh": "现已在我们的 Frontier 抢先体验计划中提供：", "category": "产品与技术"}, {"account": "@satyanadella", "date": "2026-04-27 18:21:29 UTC", "text": "Super to see Accenture roll out 740,000+ M365 Copilot seats—our largest deployment to date!", "text_zh": "很高兴看到埃森哲推出了 740,000 多个 M365 副驾驶座位——我们迄今为止最大的部署！", "category": "商业与战略"}, {"account": "@satyanadella", "date": "2026-04-26 00:15:55 UTC", "text": "Really fun to try this app while in Sydney this week, which uses our tools to help fans deep dive into cricket matches, players, and history.", "text_zh": "本周在悉尼尝试这个应用程序真的很有趣，它使用我们的工具帮助球迷深入了解板球比赛、球员和历史。", "category": "产品与技术"}, {"account": "@satyanadella", "date": "2026-04-26 00:15:55 UTC", "text": "Learn more:", "text_zh": "了解更多：", "category": "其他"}, {"account": "@gdb", "date": "2026-04-24 19:00:46 UTC", "text": "gpt-5.5 is now in GitHub Copilot!", "text_zh": "gpt-5.5 现已在 GitHub Copilot 中！", "category": "产品与技术"}, {"account": "@satyanadella", "date": "2026-04-24 18:25:08 UTC", "text": "3/ These same capabilities also show up in everyday work.\n\nIn M365 Copilot, we support multiple models including GPT-5.5 with Work IQ to reason over your work data, execute complex tasks, and generate complete documents and spreadsheets.\n\nAnd in Foundry, you can build with", "text_zh": "3/ 这些相同的能力也体现在日常工作中。\n\n在 M365 Copilot 中，我们支持多种模型，包括带有 Work IQ 的 GPT-5.5，以推理您的工作数据、执行复杂任务并生成完整的文档和电子表格。\n\n在 Foundry 中，您可以使用", "category": "产品与技术"}, {"account": "@satyanadella", "date": "2026-04-24 18:25:07 UTC", "text": "2/ And with our Rubber Duck agent you get a multi-model reflection loop as a reviewer. GPT-5.5 can review the output of another model or vice versa!", "text_zh": "2/ 通过我们的橡皮鸭代理，您可以作为审阅者获得多模型反射循环。 GPT-5.5 可以查看另一个模型的输出，反之亦然！", "category": "产品与技术"}, {"account": "@satyanadella", "date": "2026-04-24 18:25:06 UTC", "text": "Super excited GPT-5.5 is rolling out to GitHub Copilot, M365 Copilot, Copilot Studio, and Foundry today.\n\nWith deeper reasoning, stronger multistep execution, and better performance across long, complex tasks, GPT-5.5 helps you go from idea to execution faster with fewer", "text_zh": "超级兴奋的 GPT-5.5 今天即将在 GitHub Copilot、M365 Copilot、Copilot Studio 和 Foundry 上推出。\n\n凭借更深入的推理、更强大的多步骤执行以及在长期、复杂任务中的更好性能，GPT-5.5 可以帮助您以更少的时间更快地从想法到执行", "category": "产品与技术"}, {"account": "@satyanadella", "date": "2026-04-23 03:45:54 UTC", "text": "Watch the original:", "text_zh": "观看原文：", "category": "其他"}, {"account": "@satyanadella", "date": "2026-04-23 03:45:07 UTC", "text": "To mark the broad rollout of Agent Mode in Copilot, we had some fun recreating an iconic 90s Excel ad: same ad, smarter Excel.", "text_zh": "为了纪念 Copilot 中代理模式的广泛推出，我们很有趣地重新制作了 90 年代标志性的 Excel 广告：同样的广告，更智能的 Excel。", "category": "产品与技术"}, {"account": "@tim_cook", "date": "2026-04-22 14:00:02 UTC", "text": "Happy Earth Day! Today and every day, we’re committed to protecting our shared planet. Thanks to our teams, partners, and customers for being part of this work.", "text_zh": "地球日快乐！ 今天和每一天，我们都致力于保护我们共同的地球。 感谢我们的团队、合作伙伴和客户参与这项工作。", "category": "个人动态"}, {"account": "@tim_cook", "date": "2026-04-21 19:17:35 UTC", "text": "I want to thank everyone for the outpouring of love and thank you for believing in me to lead the company that has always put you at the center of our work. This is not goodbye. It’s a hello to John and I can’t wait for you to get to know him like I do!", "text_zh": "我要感谢大家倾注的爱，感谢你们相信我能够领导这家始终以你们为工作中心的公司。这不是再见。这是向约翰问好，我迫不及待地想让你像我一样了解他！", "category": "个人动态"}, {"account": "@tim_cook", "date": "2026-04-16 12:41:29 UTC", "text": "We’re proud to share the progress we’re making in our efforts to protect the planet, including our highest-ever use of recycled material in our products.", "text_zh": "我们很自豪地分享我们在保护地球方面所取得的进展，包括我们在产品中最高程度地使用再生材料。", "category": "产品与技术"}, {"account": "@tim_cook", "date": "2026-04-11 01:27:44 UTC", "text": "Congratulations to Artemis II on a successful mission! You captured the wonders of space and our planet beautifully, taking iPhone photography to new heights, and we’re grateful you shared it with the world. Your work continues to inspire us all to think different. Welcome home!", "text_zh": "祝贺阿尔忒弥斯二号任务成功！您精美地捕捉到了太空和地球的奇观，将 iPhone 摄影提升到了新的高度，我们非常感谢您与全世界分享。您的工作继续激励我们所有人以不同的方式思考。欢迎回家！", "category": "个人动态"}, {"account": "@tim_cook", "date": "2026-04-05 13:30:00 UTC", "text": "Wishing everyone celebrating a wonderful Easter Sunday!", "text_zh": "祝大家度过一个美好的复活节周日！", "category": "个人动态"}, {"account": "@tim_cook", "date": "2026-04-02 00:00:00 UTC", "text": "To everyone celebrating Passover around the world, Chag Sameach! Wishing you a special time of reflection and renewal with those who matter most.", "text_zh": "致世界各地庆祝逾越节的每个人，Chag Sameeach！祝您与最重要的人度过一段特殊的反思和更新的时光。", "category": "个人动态"}, {"account": "@tim_cook", "date": "2026-04-01 21:24:30 UTC", "text": "So thrilled to celebrate #Apple50 with \n@paulmccartney\n! His music has inspired us from the beginning, so this is a full circle moment to close out our celebrations. Thank you, Paul, for proving that when you think different, you have the power to change the world.", "text_zh": "很高兴与大家一起庆祝#Apple50 \n@保罗姆卡特尼\n！他的音乐从一开始就激励了我们，所以这是一个结束我们庆祝活动的完整时刻。保罗，谢谢你证明，当你有不同的想法时，你就有能力改变世界。", "category": "个人动态"}, {"account": "@tim_cook", "date": "2026-04-01 07:07:49 UTC", "text": "50 years of Apple, 50 years of innovation.\n\nThank you to our teams, our users, and everyone who’s been part of the journey. #Apple50", "text_zh": "Apple 的 50 年，50 年的创新。\n\n感谢我们的团队、用户以及参与这段旅程的每个人。 #苹果50", "category": "产品与技术"}, {"account": "@tim_cook", "date": "2026-03-28 19:23:22 UTC", "text": "Thank you for celebrating 50 years of thinking differently with us at Apple Champs-Élysées, Pedro and Julian! Please send me that track! #Apple50", "text_zh": "感谢 Pedro 和 Julian 在 Apple Champs-Élysées 与我们一起庆祝 50 周年的不同思维！请把那首歌发给我！ #苹果50", "category": "个人动态"}, {"account": "@tim_cook", "date": "2026-03-26 15:50:02 UTC", "text": "Welcome TDK, Cirrus Logic, Bosch, and Qnity to our American Manufacturing Program! We're proud to partner with even more companies to produce important components for our products right here in the US.", "text_zh": "欢迎 TDK、Cirrus Logic、Bosch 和 Qnity 加入我们的美国制造计划！我们很自豪能够与更多公司合作，在美国为我们的产品生产重要组件。", "category": "产品与技术"}, {"account": "@tim_cook", "date": "2026-03-25 03:54:53 UTC", "text": "Now this is breathtaking! Amazing to see the sails of \n@SydOperaHouse\n lit up with Australian artists’ designs made with \n@Procreate\n on iPad. We’re proud to support the next generation of Aussie talent and continue to champion creativity. #Apple50", "text_zh": "现在这真是令人叹为观止！ 令人惊叹的是看到帆 \n@SydOperaHouse\n 澳大利亚艺术家的设计点亮了 \n@Procreate\n 在 iPad 上。我们很自豪能够支持下一代澳大利亚人才并继续倡导创造力。 #苹果50", "category": "产品与技术"}, {"account": "@tim_cook", "date": "2026-03-24 14:07:22 UTC", "text": "Great to meet you over FaceTime, Molly! Thank you for the Crybaby, and thank you for celebrating creativity with us for #Apple50 at Apple Iconsiam!", "text_zh": "很高兴通过 FaceTime 认识你，莫莉！感谢您提供 Crybaby，也感谢您在 Apple Iconsiam 上与我们一起庆祝 #Apple50 的创造力！", "category": "个人动态"}, {"account": "@tim_cook", "date": "2026-03-20 13:06:28 UTC", "text": "Mac just had its best launch week ever for first-time Mac customers. We love seeing the enthusiasm!", "text_zh": "对于首次使用 Mac 的用户来说，Mac 刚刚迎来了有史以来最好的发布周。我们喜欢看到热情！", "category": "产品与技术"}, {"account": "@tim_cook", "date": "2026-03-20 03:02:00 UTC", "text": "To everyone around the world marking the end of Ramadan, wishing you a blessed Eid al-Fitr with friends and family. Eid Mubarak!", "text_zh": "致世界各地庆祝斋月结束的所有人，祝您与朋友和家人度过一个幸福的开斋节。开斋节穆巴拉克！", "category": "个人动态"}, {"account": "@tim_cook", "date": "2026-03-17 12:23:03 UTC", "text": "Incredible to hear music created by students at Wadleigh Secondary School for the Performing & Visual Arts in Harlem with Maggie Rogers!\n\nWe're thrilled to be expanding our partnership with Save the Music, bringing music education to even more schools across the country.", "text_zh": "听到哈莱姆区瓦德利表演与视觉艺术中学的学生与玛吉·罗杰斯一起创作的音乐真是令人难以置信！\n\n我们很高兴能够扩大与“拯救音乐”的合作关系，将音乐教育带到全国更多的学校。", "category": "商业与战略"}, {"account": "@AppleTV", "date": "2026-03-16 01:38:42 UTC", "text": "Congratulations to the entire #F1TheMovie sound team on their Academy Award.", "text_zh": "祝贺整个#F1TheMovie 声音团队获得奥斯卡奖。", "category": "个人动态"}, {"account": "@tim_cook", "date": "2026-03-14 12:37:54 UTC", "text": "An absolutely unforgettable afternoon in New York at Apple Grand Central! \n\nHuge thank you to \n@AliciaKeys\n for helping us kick off the #Apple50 celebrations. What a way to mark 50 years, and we're just getting started!", "text_zh": "在纽约 Apple Grand Central 度过了一个绝对难忘的下午！ \n\n非常感谢 \n@艾丽西亚凯斯\n 感谢您帮助我们启动#Apple50 庆祝活动。这是多么好的纪念 50 周年的方式啊，而我们才刚刚开始！", "category": "产品与技术"}, {"account": "@tim_cook", "date": "2026-03-12 13:00:08 UTC", "text": "April 1st marks 50 years of Apple. Thank you to everyone who’s been a part of our journey. \nhttp://\napple.com/50-years-of-th\ninking-different/\n…\n\n#Apple50", "text_zh": "4 月 1 日是苹果公司成立 50 周年纪念日。感谢所有参与我们旅程的人。 \nhttp://\napple.com/50-years-of-th\n着墨不同/\n……\n\n#苹果50", "category": "产品与技术"}, {"account": "@tim_cook", "date": "2026-03-11 13:00:02 UTC", "text": "Today we welcome MacBook Neo, now available together with the new iPhone 17e, iPad Air, MacBook Air, MacBook Pro, and the Studio Display family.", "text_zh": "今天，我们迎来了 MacBook Neo，它现已与新款 iPhone 17e、iPad Air、MacBook Air、MacBook Pro 和 Studio Display 系列一起上市。", "category": "产品与技术"}, {"account": "@tim_cook", "date": "2026-03-10 13:00:01 UTC", "text": "Thanks for the tune up \n@Max33Verstappen\n. Next time, we race.", "text_zh": "感谢您的调音 \n@Max33维斯塔潘\n。下次，我们比赛。", "category": "产品与技术"}, {"account": "@tim_cook", "date": "2026-03-08 14:00:01 UTC", "text": "To the women who inspire progress, drive change, and make a difference every day — thank you. We’re proud to celebrate you today and every day.", "text_zh": "感谢那些每天激励进步、推动变革、做出改变的女性——谢谢你们。我们很荣幸今天和每一天都能为您庆祝。", "category": "个人动态"}, {"account": "@tim_cook", "date": "2026-03-04 15:19:35 UTC", "text": "iPhone 17e, iPad Air, MacBook Air, MacBook Pro...\n\nAnd now, say hello to the all-new MacBook Neo!\n\nWe’re so excited to bring the magic of Mac to even more people around the world.", "text_zh": "iPhone 17e、iPad Air、MacBook Air、MacBook Pro...\n\n现在，向全新 MacBook Neo 打个招呼吧！\n\n我们很高兴能够将 Mac 的魔力带给世界各地更多的人。", "category": "产品与技术"}];
+const ACCOUNT_META = {"@satyanadella": {"name": "Satya Nadella", "role": "Microsoft CEO", "color": "#0078d4"}, "@tim_cook": {"name": "Tim Cook", "role": "Apple CEO", "color": "#555555"}, "@elonmusk": {"name": "Elon Musk", "role": "Tesla / SpaceX / X", "color": "#1d9bf0"}};
+const CATEGORIES = ["产品与技术", "商业与战略", "行业评论", "个人动态", "其他"];
+
+// ----- state -----
+let activeAccount = "all";
+let activeCategory = "全部";
+let searchQuery = "";
+let TEXT_MAP = {}; // uid -> {en:..., zh:...}
+
+// ----- helpers -----
+function initials(handle) {
+  const m = ACCOUNT_META[handle];
+  if (!m) return handle.slice(1,3).toUpperCase();
+  return m.name.split(" ").map(w=>w[0]).join("").slice(0,2);
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+
+function catClass(cat) {
+  if (cat==="商业与战略") return "biz";
+  if (cat==="行业评论") return "ind";
+  if (cat==="个人动态") return "per";
+  if (cat==="其他")     return "oth";
+  return "";
+}
+
+function fmtDate(dateStr) {
+  // "2026-05-31 06:46:33 UTC" -> "05-31 14:46"
+  var m = dateStr.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})/);
+  if (!m) return dateStr.slice(0,16);
+  var h = parseInt(m[4]) + 8;
+  if (h >= 24) h -= 24;
+  return m[2]+"-"+m[3]+" "+String(h).padStart(2,"0")+":"+m[5];
+}
+
+function getDateKey(dateStr) {
+  return dateStr.slice(0,10); // YYYY-MM-DD
+}
+
+// ----- sidebar -----
+function renderSidebar() {
+  var accounts = ["all", "@satyanadella", "@tim_cook", "@elonmusk"];
+  var list = document.getElementById("sidebarList");
+  list.innerHTML = accounts.map(function(a) {
+    var meta = ACCOUNT_META[a];
+    var count = a==="all" ? TWEETS.length : TWEETS.filter(function(t){return t.account===a;}).length;
+    var cls = activeAccount === a ? "active" : "";
+    if (a==="all") {
+      return '<li class="sidebar-item '+cls+'" data-account="all">'+
+        '<div class="sb-avatar" style="background:#536471">All</div>'+
+        '<div class="sb-info"><div class="sb-name">全部账号</div><div class="sb-count-all">'+count+' 条推文</div></div>'+
+        '</li>';
+    }
+    return '<li class="sidebar-item '+cls+'" data-account="'+a+'">'+
+      '<div class="sb-avatar" style="background:'+(meta?meta.color:"#536471")+'">'+initials(a)+'</div>'+
+      '<div class="sb-info"><div class="sb-name">'+(meta?meta.name:a)+'</div><div class="sb-count">'+count+' 条</div></div>'+
+      '</li>';
+  }.bind(this)).join("");
+}
+
+function selectAccount(handle) {
+  activeAccount = handle;
+  renderSidebar();
+  renderSummary();
+  renderFeed();
+  if (window.innerWidth <= 768) closeSidebar();
+}
+
+// ----- summary -----
+function renderSummary() {
+  var card = document.getElementById("summaryCard");
+  if (activeAccount === "all") { card.style.display="none"; return; }
+
+  // find the latest date this account has tweets
+  var accountTweets = TWEETS.filter(function(t){ return t.account===activeAccount; });
+  if (!accountTweets.length) { card.style.display="none"; return; }
+
+  var latestDate = getDateKey(accountTweets[0].date);
+  var todayTweets = accountTweets.filter(function(t){ return getDateKey(t.date)===latestDate; });
+
+  var meta = ACCOUNT_META[activeAccount];
+  var name = meta ? meta.name : activeAccount;
+
+  if (!todayTweets.length) {
+    card.style.display="block";
+    card.innerHTML = '<h3>📋 '+name+' · 今日总结</h3><p>本日暂无新推文</p>';
+    return;
+  }
+
+  // heuristic summary
+  var texts = todayTweets.map(function(t){ return t.text; });
+  var categories = todayTweets.map(function(t){ return t.category||"其他"; });
+  var catCounts = {};
+  categories.forEach(function(c){ catCounts[c] = (catCounts[c]||0)+1; });
+  var topCat = Object.keys(catCounts).sort(function(a,b){ return catCounts[b]-catCounts[a]; })[0];
+
+  // keywords extraction
+  var allText = texts.join(" ").toLowerCase();
+  var kwPairs = [
+    ["AI","ai"],["Copilot","copilot"],["GPT","gpt"],["Agent","agent"],
+    ["Excel","excel"],["Outlook","outlook"],["Foundry","foundry"],
+    ["Azure","azure"],["M365","m365"],["iPhone","iphone"],
+    ["iPad","ipad"],["MacBook","macbook"],["Mac","mac "],
+    ["Apple","apple"],["F1","f1"],["Apple TV","appletv"],
+    ["Swift","swift"],["Accessibility","accessibility"],
+    ["Manufacturing","manufacturing"],["Chip","chip"],
+    ["SpaceX","spacex"],["Starlink","starlink"],["Starship","starship"],
+    ["Tesla","tesla"],["Grok","grok"],["Robot","robot"],
+    ["Build","build"],["Developer","developer"],
+    ["Earnings","earnings"],["Revenue","revenue"],
+    ["Partnership","partnership"],["Deployment","deployment"],
+  ];
+  var foundKw = [];
+  kwPairs.forEach(function(p){ if (allText.indexOf(p[1])>=0) foundKw.push(p[0]); });
+  foundKw = foundKw.slice(0,5);
+
+  var countStr = todayTweets.length;
+  var catStr = topCat;
+  var kwStr = foundKw.length ? "涉及："+foundKw.join("、") : "";
+
+  var leadText = texts[0];
+  if (leadText.length > 120) leadText = leadText.slice(0,120)+"...";
+
+  card.style.display="block";
+  card.innerHTML =
+    '<h3>📋 '+name+' · '+latestDate+' 总结 <span style="font-weight:400;font-size:12px;color:var(--muted)">（共 '+countStr+' 条）</span></h3>'+
+    '<p>本日该账户共发布 '+countStr+' 条推文，主要聚焦「'+catStr+'」领域。'+kwStr+'。代表推文："'+escapeHtml(leadText)+'"</p>';
+}
+
+// ----- toolbar -----
+function renderToolbar() {
+  var cats = ["全部"].concat(CATEGORIES);
+  document.getElementById("toolbar").innerHTML =
+    cats.map(function(c) {
+      return '<button class="cat-btn'+(activeCategory===c?' active':'')+'" data-cat="'+c+'">'+c+'</button>';
+    }).join("") +
+    '<input class="search" id="search" type="search" placeholder="搜索推文..." />';
+  document.getElementById("search").addEventListener("input", function(e) {
+    searchQuery = e.target.value.trim();
+    renderFeed();
+  });
+  document.querySelectorAll(".cat-btn").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      selectCategory(this.getAttribute("data-cat"));
+    });
+  });
+}
+
+function selectCategory(cat) {
+  activeCategory = cat;
+  renderToolbar();
+  renderFeed();
+}
+
+// ----- feed -----
+function filteredTweets() {
+  return TWEETS.filter(function(t) {
+    if (activeAccount !== "all" && t.account !== activeAccount) return false;
+    if (activeCategory !== "全部" && (t.category||"其他") !== activeCategory) return false;
+    if (searchQuery && !t.text.toLowerCase().includes(searchQuery.toLowerCase())) return false;
+    return true;
+  });
+}
+
+function groupByDate(list) {
+  var groups = [];
+  list.forEach(function(t) {
+    var dk = getDateKey(t.date);
+    var last = groups.length ? groups[groups.length-1] : null;
+    if (!last || last.dateKey !== dk) {
+      last = { dateKey: dk, tweets: [] };
+      groups.push(last);
+    }
+    last.tweets.push(t);
+  });
+  return groups;
+}
+
+function renderFeed() {
+  var list = filteredTweets();
+  var feed = document.getElementById("feed");
+  if (!list.length) {
+    feed.innerHTML = '<div class="empty">没有匹配的推文</div>';
+    return;
+  }
+  var groups = groupByDate(list);
+
+  feed.innerHTML = groups.map(function(g) {
+    return '<div class="date-divider">📅 '+g.dateKey+'</div>' +
+      g.tweets.map(function(t) {
+        var meta = ACCOUNT_META[t.account] || { name: t.account, role:"", color:"#536471" };
+        var cat = t.category || "其他";
+        var hasZh = t.text_zh && t.text_zh.length > 0;
+        var uid = t.date.replace(/[^a-zA-Z0-9]/g,'') + t.account.replace(/[^a-zA-Z0-9]/g,'');
+        TEXT_MAP[uid] = { en: t.text, zh: t.text_zh||"" };
+        return '<article class="tweet" id="tw-'+uid+'">'+
+          '<div class="tw-avatar" style="background:'+meta.color+'">'+initials(t.account)+'</div>'+
+          '<div>'+
+            '<div class="tw-head">'+
+              '<span class="tw-name">'+escapeHtml(meta.name)+'</span>'+
+              '<span class="tw-handle">'+escapeHtml(t.account)+'</span>'+
+              '<span class="cat-badge '+catClass(cat)+'">'+escapeHtml(cat)+'</span>'+
+              '<span class="tw-time">'+fmtDate(t.date)+'</span>'+
+            '</div>'+
+            '<div class="tw-text" id="txt-'+uid+'">'+escapeHtml(t.text)+'</div>'+
+            '<div class="tw-footer">'+
+              '<button class="lang-toggle'+(hasZh?'':' disabled')+'" '+
+                'data-uid="'+uid+'" '+
+                'data-state="en">中/英</button>'+
+            '</div>'+
+          '</div>'+
+        '</article>';
+      }).join("");
+  }.bind(this)).join("");
+}
+
+function toggleLang(btn, uid) {
+  if (btn.classList.contains("disabled")) return;
+  var txtDiv = document.getElementById("txt-"+uid);
+  var data = TEXT_MAP[uid];
+  if (!txtDiv || !data) return;
+  var state = btn.getAttribute("data-state");
+  if (state === "en") {
+    txtDiv.innerHTML = escapeHtml(data.zh);
+    btn.setAttribute("data-state","zh");
+    btn.classList.add("active");
+  } else {
+    txtDiv.innerHTML = escapeHtml(data.en);
+    btn.setAttribute("data-state","en");
+    btn.classList.remove("active");
+  }
+}
+
+// ----- mobile sidebar -----
+function toggleSidebar() {
+  document.getElementById("sidebar").classList.toggle("open");
+}
+function closeSidebar() {
+  if (window.innerWidth <= 768) {
+    document.getElementById("sidebar").classList.remove("open");
+  }
+}
+
+// ----- init -----
+renderSidebar();
+renderToolbar();
+renderFeed();
+
+// sidebar event delegation
+document.getElementById("sidebarList").addEventListener("click", function(e) {
+  var item = e.target.closest(".sidebar-item");
+  if (item) { var handle = item.getAttribute("data-account"); if (handle) selectAccount(handle); }
+});
+
+// feed event delegation for lang-toggle buttons
+document.getElementById("feed").addEventListener("click", function(e) {
+  var btn = e.target.closest(".lang-toggle");
+  if (btn) toggleLang(btn, btn.getAttribute("data-uid"));
+});
+
+
+</script>
+</body>
+</html>
